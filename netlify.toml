@@ -1,9 +1,12 @@
 [build]
-  command = "node scripts/verify-netlify-entry.cjs"
-  publish = "netlify-entry"
+  command = "node scripts/verify-public.cjs"
+  publish = "public"
 
-[[redirects]]
-  from = "/*"
-  to = "https://lotes-gestion-comercial-marru.litodamm.chatgpt.site/:splat"
-  status = 302
-  force = true
+[functions]
+  node_bundler = "esbuild"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

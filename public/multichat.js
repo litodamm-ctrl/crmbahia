@@ -7,7 +7,7 @@ function enhanceMultichat(){
  const c=state.leads.find(x=>x.uid===inboxUid&&!x.duplicateOf),layout=$('.inbox-layout'),chat=$('#conversationPanel'),form=$('#conversationForm');if(!c)return;
  $('#main').classList.add('multichat-page');
  $('#main .title-row h1').textContent='Bandeja multichat';
- const notice=$('#main > .info-box');if(notice)notice.innerHTML='<strong>Canales pendientes de conexión.</strong> Gestiona registros manuales, notas y borradores. Los chats reales llegarán cuando se active Meta.';
+ const notice=$('#main > .info-box');if(notice)notice.innerHTML='<strong>Registros manuales y notas.</strong> Los chats de WhatsApp en vivo están en la bandeja ✆ WhatsApp.';
  const contacts=$('.inbox-contacts');contacts.insertAdjacentHTML('afterbegin','<div class="chat-list-heading"><strong>Clientes y oportunidades</strong><small>Selecciona una conversación</small></div>');
  contacts.querySelectorAll('[data-thread]').forEach(b=>{const lead=state.leads.find(x=>x.uid===b.dataset.thread);b.setAttribute('aria-pressed',String(b.dataset.thread===inboxUid));const avatar=document.createElement('span');avatar.className='chat-avatar';avatar.textContent=(lead?.name||'?').split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase();b.prepend(avatar);const thread=inboxThreads.find(t=>t.lead_uid===b.dataset.thread);if(thread){const badge=document.createElement('em');badge.className='chat-count';badge.textContent=thread.entries+' registros';b.append(badge);}});
  const side=document.createElement('aside');side.className='panel chat-followup';side.setAttribute('aria-label','Perfil y seguimiento del cliente');layout.append(side);

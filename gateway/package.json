@@ -1,0 +1,15 @@
+{
+  "name": "crmbahia-wa-gateway",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Pasarela de WhatsApp (QR) para el CRM Bahia Investment: recibe y envía mensajes vía Supabase.",
+  "engines": { "node": ">=20.0.0" },
+  "scripts": { "start": "node index.mjs" },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.4",
+    "baileys": "7.1.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

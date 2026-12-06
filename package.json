@@ -1,1 +1,13 @@
-{"name":"bahia-investment-crm","private":true,"type":"module","scripts":{"build":"node scripts/build-worker.cjs"}}
+{
+ "name": "bahia-investment-crm",
+ "private": true,
+ "type": "module",
+ "scripts": {
+  "build": "node scripts/build-worker.cjs",
+  "verify": "node scripts/verify-public.cjs",
+  "test": "node scripts/test-virtual-agent.cjs"
+ },
+ "dependencies": {
+  "@supabase/supabase-js": "^2.49.4"
+ }
+}

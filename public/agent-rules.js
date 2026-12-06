@@ -11,3 +11,4 @@ var AgentKit=(function(){
  }
  return {defaults,goals,config,safeURL,valid,available,draft};
 })();
+if(typeof module!=='undefined')module.exports=AgentKit;

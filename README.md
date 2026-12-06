@@ -1,25 +1,33 @@
-# Bahia Investment
+# Bahia Investment · CRM
 
-CRM para venta de lotes, con oportunidades por proyecto y asesor, seguimiento comercial, embudo con requisitos de avance y ventas por mes.
+CRM para venta de lotes con oportunidades por proyecto y asesora, embudo comercial, ventas por mes y **bandeja de WhatsApp en vivo**: los mensajes del número del negocio llegan al CRM y se responden desde ahí.
 
-## Aplicación operativa
+## Aplicación
 
-https://lotes-gestion-comercial-marru.litodamm.chatgpt.site/
+**https://crmbahia.netlify.app** — app estática en Netlify sobre Supabase (base de datos, cuentas y tiempo real).
 
-La aplicación publicada es privada y guarda los registros reales en su base de datos. Este repositorio contiene código, no datos de clientes ni credenciales. Se retiraron los clientes ficticios y el uso de datos antiguos del navegador como fuente inicial.
+- **Cuentas**: cada asesora entra con correo y clave (Supabase Auth). El administrador crea cuentas y restablece claves desde el botón **Cuenta**.
+- **Datos**: el estado del CRM vive en Supabase (`crm_bi_workspace`, con versión y auditoría en `crm_bi_audit`). Los registros manuales de conversación van en `crm_bi_conversation_entries`.
+- **WhatsApp**: la pasarela de `gateway/` (desplegada en Railway) mantiene el número vinculado por QR, guarda chats y mensajes (`wa_chats`, `wa_messages`, medios en el bucket `wa-media`) y envía lo que el CRM pone en `wa_outbox`. Ver `gateway/README.md`.
+- **Asistente IA**: `netlify/functions/agent.mjs` genera borradores para revisión humana (requiere `OPENAI_API_KEY` y `CRM_AGENT_MODEL` en Netlify; sin ellas, la app ofrece borradores guiados).
+
+## Estructura
+
+- `public/` — interfaz (publicada por Netlify).
+- `netlify/functions/` — función del asistente IA (`/api/agent`).
+- `gateway/` — pasarela de WhatsApp para Railway.
+- `worker/`, `drizzle/`, `.openai/`, `scripts/build-worker.cjs` — **versión anterior** alojada en ChatGPT (lotes-gestion-comercial-marru.litodamm.chatgpt.site). Se conserva para exportar los datos históricos; no recibe mejoras.
+
+## Migrar los datos de la versión anterior
+
+En el CRM viejo: filtra un proyecto → **Exportar CRM** (CSV). En el nuevo: **Todos los CRM → Importar CSV de un CRM**, un CSV por proyecto. La hoja original de Google Sheets no cambia.
 
 ## Construcción
 
-Requiere Node.js. Ejecuta `npm run build` para generar el Worker con los archivos de interfaz embebidos. La base D1 y las migraciones se configuran en `.openai/hosting.json` y `drizzle/`.
+`npm run verify` valida lo publicado (lo ejecuta Netlify). `npm test` prueba el asistente. La base y las políticas están migradas en el proyecto Supabase "Bahia Padel Project"; la clave `service_role` solo se configura en Railway, nunca en el repo.
 
-La interfaz necesita el servicio `/api/state`; abrir únicamente `index.html` o alojarlo en GitHub Pages no instala la base de datos. Cuando el servicio no está disponible, muestra un estado sin datos, nunca datos ficticios.
+## Seguridad
 
-## Datos y sincronización
-
-Fuentes iniciales: Leads Veranorte y Leads Grand Bay, de los CRM compartidos por el propietario. La importación conserva los campos originales y asigna IDs internos estables para mantener clientes distintos aunque compartan ID en Sheets. Los nombres abreviados y completos de Maria Camila Gómez y Maria José Mercado se unifican solo para filtrar; no se cambian responsables en las hojas. Registros asignados a Luisa o sin responsable se conservan.
-
-La actualización diaria configurada en Codex usa fuentes de solo lectura, conserva cambios comerciales locales y registra conflictos. El secreto de servicio se configura exclusivamente en el alojamiento.
-
-## Seguridad de alojamiento
-
-Mantén esta aplicación bajo la política privada de Sites. La identidad real la establece ChatGPT; el nombre y PIN de la pantalla comercial no sustituyen autenticación. La ruta `/api/sync` requiere la clave de servicio configurada en `CRM_SYNC_KEY`, además del acceso de servicio de la publicación privada. No publiques registros de clientes como JSON ni incorpores credenciales al repositorio o a los archivos del navegador.
+- Sin PIN compartido: acceso por cuenta individual con RLS (solo miembros activos leen o escriben).
+- La clave publicable de Supabase en `public/supabase-config.js` es pública por diseño; los datos los protege RLS.
+- No publiques registros de clientes ni incorpores credenciales secretas al repositorio.

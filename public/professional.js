@@ -21,5 +21,5 @@ $('#confirmImport').onclick=()=>{if(!pendingImport)return;const old=state.mode==
 async function bootCloud(){workspaceLoading=true;render();try{const data=await CRMTransport.loadInitial(document)||await callAPI('/api/state');remoteRevision=data.revision;remoteIdentity=data.identity;remoteReady=true;if(data.state){state=data.state;if(Array.isArray(state.sources))sources.splice(0,sources.length,...state.sources);}normalizedSources();baseline=JSON.stringify(state);render();if(!data.state)toast('Base lista. Carga los CRM en Todos los CRM.');}catch(e){remoteReady=false;cloudStatus('Sin conexión a la base · no se cargaron datos');toast(e.message);}finally{workspaceLoading=false;render();}}
 document.querySelector('footer span').textContent='Base persistente · Sheets: revisión diaria · WhatsApp e Instagram: autorización pendiente.';
 document.querySelector('.mode-note').textContent='Sheets y WhatsApp: conexión pendiente';
-bootCloud();
+window.startWorkspace=bootCloud;
 
