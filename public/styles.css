@@ -29,8 +29,8 @@
 .wa-contact-meta{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
 .wa-unread{background:#1f7a4d;color:#fff;border-radius:999px;font-style:normal;font-size:11px;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
 .wa-nav-badge{background:#1f7a4d;color:#fff;border-radius:999px;font-style:normal;font-size:10px;min-width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;margin-left:6px}
-#waThread{display:flex;flex-direction:column;max-height:76vh}
-#waTimeline{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px 6px;min-height:280px}
+#waThread{display:flex;flex-direction:column;height:calc(100vh - 290px);min-height:440px}
+#waTimeline{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:12px 6px;min-height:0}
 .wa-bubble{max-width:72%;padding:9px 12px;border-radius:14px;background:#fff;border:1px solid rgba(23,61,50,.12);box-shadow:0 1px 2px rgba(23,61,50,.06)}
 .wa-bubble p{margin:0;white-space:pre-wrap;word-break:break-word}
 .wa-bubble small{display:block;margin-top:4px;font-size:10px;opacity:.6;text-align:right}
@@ -44,7 +44,9 @@
 .wa-compose-row{display:flex;gap:10px;align-items:flex-end}
 .wa-compose-row textarea{flex:1;resize:vertical}
 #waComposer{border-top:1px solid rgba(23,61,50,.12);padding-top:10px;margin-top:4px}
-#waSide{max-height:76vh;overflow:auto}
+#waSide{max-height:calc(100vh - 290px);overflow:auto}
+#waSide:empty{display:none}
+#waContacts{max-height:calc(100vh - 290px)}
 #waLinkSelect{width:100%;margin:8px 0}
 #waQrDialog{max-width:380px}
 #accountDialog{max-width:560px}

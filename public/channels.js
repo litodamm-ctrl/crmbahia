@@ -17,5 +17,5 @@ const channelsDetail=openDetail;openDetail=function(uid){channelsDetail(uid);con
  let pendingNote='';panel.querySelector('#recordChannelNote').onclick=()=>{const text=panel.querySelector('#channelNote').value.trim();if(!text){toast('Escribe el resumen de la conversación.');return;}pendingNote=text;panel.querySelector('#recordChannelNote').textContent='Resumen preparado para guardar';};const prior=form.onsubmit;form.onsubmit=e=>{const f=new FormData(form),handle=String(f.get('instagramHandle')||'');if(handle&&!Channels.handle(handle)){e.preventDefault();toast('Revisa el usuario de Instagram.');return;}prior(e);if(e.defaultPrevented&&$('#detail').open)return;if(pendingNote){c.history=c.history||[];c.history.push({date:new Date().toISOString(),text:'['+(f.get('channel')||'Canal sin indicar')+' · registro manual] '+pendingNote});c.last=today();save('Resumen manual de conversación: '+c.name);render();}};
 };
 $('#leadForm .form-grid').insertAdjacentHTML('beforeend','<label>Canal de venta<select name="channel"><option value="">Sin canal</option><option>WhatsApp</option><option>Instagram</option><option>Otro</option></select></label>');
-document.querySelector('.mode-note').textContent='WhatsApp e Instagram: autorización pendiente';
+document.querySelector('.mode-note').textContent='WhatsApp: bandeja en vivo · Instagram: pendiente';
 render();
