@@ -223,7 +223,10 @@ async function processCommands() {
       try { await sock.logout(); } catch {}
       await clearAuth();
     }
-    if (command.action === 'restart') scheduleRestart(500);
+    if (command.action === 'restart' && sock) {
+      // Cerrar el socket actual dispara connection.update(close) y el reinicio normal, sin dejar dos sockets vivos.
+      try { sock.end(new Error('Reinicio solicitado desde el CRM')); } catch { scheduleRestart(500); }
+    }
   }
 }
 
