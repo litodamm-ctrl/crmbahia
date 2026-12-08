@@ -2,6 +2,12 @@
 // Bandeja de WhatsApp en vivo: recibe y responde desde el CRM vía la pasarela (Supabase Realtime).
 let waSession=null,waChats=[],waMessages=[],waActiveJid='',waSearch='',waFilter='all',waLoaded=false,waMessagesLoaded=false,waChannelStarted=false,waMessageRequest=0,waSending=new Map();
 const waSignedUrls=new Map();
+let waDevices=[];
+async function waLoadDevices(){
+ const {data,error}=await sb.from('wa_gateway_devices').select('id,label,status,created_at,last_seen').order('created_at',{ascending:false}).limit(5);
+ if(!error)waDevices=data||[];
+}
+function waPendingDevice(){return waDevices.find(d=>d.status==='pending'&&Date.now()-new Date(d.created_at).getTime()<7*24*3600*1000)||null;}
 window.waSessionInfo=null;
 
 const waNavButton=document.createElement('button');
@@ -104,7 +110,8 @@ function waStartRealtime(){
    if(row.status==='sent'){waSending.delete(row.id);if(view==='whatsapp')waRenderThread();}
   })
   .subscribe();
- waLoadSession().then(()=>{if(view==='whatsapp'||['conversaciones','canales'].includes(view))render();});
+ Promise.all([waLoadSession(),waLoadDevices()]).then(()=>{if(view==='whatsapp'||['conversaciones','canales'].includes(view))render();});
+ setInterval(()=>{if(view!=='whatsapp'||(waSession?.status==='connected'&&!waPendingDevice()))return;Promise.all([waLoadSession(),waLoadDevices()]).then(()=>{if($('#waStatusStrip'))waRenderStatus();});},15000);
  waLoadChats().then(()=>{waUpdateNavBadge();if(view==='whatsapp')render();});
  setInterval(()=>{if(view==='whatsapp')waLoadSession().then(()=>{const banner=$('#waStatusStrip');if(banner)waRenderStatus();});},60000);
 }
@@ -119,6 +126,8 @@ async function waMarkRead(jid){
 }
 
 function waStatusHTML(){
+ const pending=waPendingDevice();
+ if(pending&&waSession?.status!=='connected')return window.crmIdentity?.role==='admin'?'<strong>La pasarela de WhatsApp pide autorización.</strong> Se encendió en Railway '+esc(waTime(pending.created_at))+'. Autorízala para que aparezca el código QR; solo podrá manejar los chats de esta bandeja.':'<strong>La pasarela de WhatsApp espera autorización.</strong> Pídele al administrador que la autorice desde esta bandeja.';
  if(!waSession)return '<strong>Pasarela de WhatsApp sin iniciar.</strong> Falta encender el servicio de conexión (Railway). El CRM funciona normalmente.';
  if(waSession.status==='connected'){
   if(waStale())return '<strong>Conexión por verificar.</strong> La pasarela no reporta señal en los últimos minutos. Los mensajes pueden tardar; revisa el servicio si persiste.';
@@ -130,8 +139,20 @@ function waStatusHTML(){
 function waRenderStatus(){
  const strip=$('#waStatusStrip');
  if(!strip)return;
- strip.innerHTML=`<div class="info-box ${waSession?.status==='connected'&&!waStale()?'':'danger'}" style="margin:0">${waStatusHTML()}</div><div class="button-group">${waSession?.status==='qr'&&waSession.qr?'<button type="button" class="primary" id="waShowQr">Ver código QR</button>':''}${waSession?.status==='connected'&&window.crmIdentity?.role==='admin'?'<button type="button" id="waLogout">Desvincular número</button>':''}</div>`;
+ strip.innerHTML=`<div class="info-box ${waSession?.status==='connected'&&!waStale()?'':'danger'}" style="margin:0">${waStatusHTML()}</div><div class="button-group">${waPendingDevice()&&waSession?.status!=='connected'&&window.crmIdentity?.role==='admin'?'<button type="button" class="primary" id="waApproveDevice">Autorizar pasarela</button><button type="button" id="waRejectDevice">Rechazar</button>':''}${waSession?.status==='qr'&&waSession.qr?'<button type="button" class="primary" id="waShowQr">Ver código QR</button>':''}${waSession?.status==='connected'&&window.crmIdentity?.role==='admin'?'<button type="button" id="waLogout">Desvincular número</button>':''}</div>`;
  if($('#waShowQr'))$('#waShowQr').onclick=waShowQrDialog;
+ const decide=async approve=>{
+  const pending=waPendingDevice();
+  if(!pending)return;
+  if(!approve&&!confirm('¿Rechazar esta pasarela? No podrá conectarse al CRM.'))return;
+  $$('#waStatusStrip button').forEach(b=>b.disabled=true);
+  const {error}=await sb.rpc('wa_gateway_decide',{p_id:pending.id,p_approve:approve});
+  if(error){toast(error.message);}
+  else toast(approve?'Pasarela autorizada. En unos segundos aparecerá el código QR.':'Pasarela rechazada.');
+  await waLoadDevices();waRenderStatus();
+ };
+ if($('#waApproveDevice'))$('#waApproveDevice').onclick=()=>decide(true);
+ if($('#waRejectDevice'))$('#waRejectDevice').onclick=()=>decide(false);
  if($('#waLogout'))$('#waLogout').onclick=async()=>{
   if(!confirm('¿Desvincular este número del CRM? Dejarán de llegar mensajes a la bandeja hasta escanear un nuevo QR.'))return;
   await sb.from('wa_commands').insert({action:'logout',created_by:window.crmIdentity?.email||''});

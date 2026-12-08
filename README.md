@@ -8,7 +8,7 @@ CRM para venta de lotes con oportunidades por proyecto y asesora, embudo comerci
 
 - **Cuentas**: cada asesora entra con correo y clave (Supabase Auth). El administrador crea cuentas y restablece claves desde el botón **Cuenta**.
 - **Datos**: el estado del CRM vive en Supabase (`crm_bi_workspace`, con versión y auditoría en `crm_bi_audit`). Los registros manuales de conversación van en `crm_bi_conversation_entries`.
-- **WhatsApp**: la pasarela de `gateway/` (desplegada en Railway) mantiene el número vinculado por QR, guarda chats y mensajes (`wa_chats`, `wa_messages`, medios en el bucket `wa-media`) y envía lo que el CRM pone en `wa_outbox`. Ver `gateway/README.md`.
+- **WhatsApp**: la pasarela de `gateway/` (desplegada en Railway) mantiene el número vinculado por QR, guarda chats y mensajes (`wa_chats`, `wa_messages`, medios en el bucket `wa-media`) y envía lo que el CRM pone en `wa_outbox`. No usa la clave maestra: el administrador la autoriza desde la bandeja y solo puede usar la función `wa_gw`. Ver `gateway/README.md`.
 - **Asistente IA**: `netlify/functions/agent.mjs` genera borradores para revisión humana (requiere `OPENAI_API_KEY` y `CRM_AGENT_MODEL` en Netlify; sin ellas, la app ofrece borradores guiados).
 
 ## Estructura
@@ -24,7 +24,7 @@ En el CRM viejo: filtra un proyecto → **Exportar CRM** (CSV). En el nuevo: **T
 
 ## Construcción
 
-`npm run verify` valida lo publicado (lo ejecuta Netlify). `npm test` prueba el asistente. La base y las políticas están migradas en el proyecto Supabase "Bahia Padel Project"; la clave `service_role` solo se configura en Railway, nunca en el repo.
+`npm run verify` valida lo publicado (lo ejecuta Netlify). `npm test` prueba el asistente. La base y las políticas están migradas en el proyecto Supabase "Bahia Padel Project". Ninguna clave secreta vive en el repo ni en Railway.
 
 ## Seguridad
 
