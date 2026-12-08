@@ -4,6 +4,7 @@
 
 [functions]
   node_bundler = "esbuild"
+  included_files = ["public/agent-rules.js"]
 
 [[headers]]
   for = "/*"

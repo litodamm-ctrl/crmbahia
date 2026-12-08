@@ -1,7 +1,17 @@
 import { createClient } from '@supabase/supabase-js';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const AgentKit = require('../../public/agent-rules.js');
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+// Las reglas del agente son un script de navegador (public/agent-rules.js); se evalúan aislado para compartir la misma lógica.
+function loadRules() {
+  const candidates = [new URL('../../public/agent-rules.js', import.meta.url), process.cwd() + '/public/agent-rules.js', '/var/task/public/agent-rules.js'];
+  for (const candidate of candidates) { try { return readFileSync(candidate, 'utf8'); } catch {} }
+  throw new Error('No se encontraron las reglas del agente.');
+}
+const RULES_SOURCE = loadRules();
+const sandbox = vm.createContext({ URL });
+vm.runInContext(RULES_SOURCE + '\n;globalThis.__AgentKit = AgentKit;', sandbox);
+const AgentKit = sandbox.__AgentKit;
 
 const SUPABASE_URL = 'https://tvdppgtvqzbahsmjuaej.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_JkUcc0h9BUz2YvJ06g25EQ_D1zjXX2P';
