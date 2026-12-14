@@ -16,7 +16,7 @@ async function call(action,body={}){
  try{response=await fetch(window.SUPABASE_URL+'/functions/v1/crm-email',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token,apikey:window.SUPABASE_KEY},body:JSON.stringify({action,...body})});}
  catch{throw Error('No se pudo conectar con el servicio de correo.');}
  const out=await response.json().catch(()=>({error:'Respuesta inválida del servicio de correo.'}));
- if(!response.ok)throw Error(out.error||'No se pudo completar la operación.');
+ if(!response.ok){let msg=out.error||'No se pudo completar la operación.';if(/restricted to only send emails/i.test(msg))msg='La clave de Resend guardada solo tiene permiso de envío («Sending access»). Crea una clave con permiso «Full access» en resend.com/api-keys y reemplázala en Netlify.';throw Error(msg);}
  return out;
 }
 async function loadAll(){
