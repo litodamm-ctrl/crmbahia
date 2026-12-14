@@ -237,6 +237,17 @@ function canonicalJid(key) {
   if (isLidUser(jid) && key.remoteJidAlt) jid = key.remoteJidAlt;
   return isJidGroup(jid) ? jid : jidNormalizedUser(jid);
 }
+// Prefiere siempre el número de teléfono: WhatsApp a veces identifica al contacto con un ID interno (LID).
+async function resolveJid(jidOrKey) {
+  let jid = typeof jidOrKey === 'string' ? jidOrKey : canonicalJid(jidOrKey);
+  if (isLidUser(jid)) {
+    try {
+      const pn = await sock?.signalRepository?.lidMapping?.getPNForLID(jid);
+      if (pn) jid = jidNormalizedUser(pn);
+    } catch {}
+  }
+  return isJidGroup(jid) ? jid : jidNormalizedUser(jid);
+}
 function phoneOf(jid) { return /@s\.whatsapp\.net$/.test(jid) ? jid.split('@')[0].split(':')[0].replace(/\D/g, '') : ''; }
 const MEDIA_TYPES = { imageMessage: 'image', videoMessage: 'video', audioMessage: 'audio', documentMessage: 'document', documentWithCaptionMessage: 'document', stickerMessage: 'sticker' };
 const SKIP_TYPES = new Set(['protocolMessage', 'reactionMessage', 'pollUpdateMessage', 'senderKeyDistributionMessage', 'messageContextInfo', 'keepInChatMessage', 'pinInChatMessage']);
@@ -281,7 +292,7 @@ async function storeMessage(m, { incrementUnread }) {
   if (!m.message || ignoredJid(key.remoteJid || '')) return;
   const described = describe(m.message);
   if (!described) return;
-  const chatJid = canonicalJid(key);
+  const chatJid = await resolveJid(key);
   const ts = new Date(Number(m.messageTimestamp || Math.floor(Date.now() / 1000)) * 1000).toISOString();
 
   let mediaPath = null, mediaMime = null;
@@ -318,7 +329,7 @@ async function storeHistory({ chats, messages, contacts, syncType, progress }) {
       if (!m.message || ignoredJid(m.key?.remoteJid || '')) continue;
       const described = describe(m.message);
       if (!described) continue;
-      const chatJid = canonicalJid(m.key);
+      const chatJid = await resolveJid(m.key);
       const ts = new Date(Number(m.messageTimestamp || 0) * 1000).toISOString();
       await gw('msg_upsert', { ignore: true, row: {
         chat_jid: chatJid, id: String(m.key.id), from_me: !!m.key.fromMe,
@@ -331,7 +342,7 @@ async function storeHistory({ chats, messages, contacts, syncType, progress }) {
     }
     for (const c of chats || []) {
       if (!c.id || ignoredJid(c.id) || !c.name) continue;
-      await gw('chat_name', { jid: isJidGroup(c.id) ? c.id : jidNormalizedUser(c.id), name: c.name });
+      await gw('chat_name', { jid: await resolveJid(c.id), name: c.name });
     }
     logger.info({ messages: saved }, 'Historial inicial guardado');
   } catch (e) { logger.error({ error: e.message }, 'Error guardando historial'); }
@@ -355,7 +366,7 @@ async function processOutbox() {
         const messageId = sent?.key?.id || null;
         const ts = new Date().toISOString();
         if (messageId) {
-          const chatJid = canonicalJid(sent.key);
+          const chatJid = await resolveJid(sent.key);
           await gw('msg_upsert', { ignore: true, row: { chat_jid: chatJid, id: messageId, from_me: true, body: item.body, type: 'text', status: 'sent', ts } });
           await touchChat(chatJid, '', ts, 'Tú: ' + item.body, false);
         }
@@ -449,7 +460,7 @@ async function start() {
       if (!ack || !key?.id) continue;
       const status = ack >= 4 ? 'read' : ack === 3 ? 'delivered' : ack === 2 ? 'sent' : null;
       if (!status) continue;
-      await gw('msg_status', { chat_jid: canonicalJid(key), id: String(key.id), status }).catch(() => {});
+      await gw('msg_status', { chat_jid: await resolveJid(key), id: String(key.id), status }).catch(() => {});
     }
   });
 
@@ -457,7 +468,7 @@ async function start() {
     for (const c of contacts || []) {
       const name = c.name || c.notify || c.verifiedName;
       if (!c.id || !name || ignoredJid(c.id)) continue;
-      const jid = isJidGroup(c.id) ? c.id : jidNormalizedUser(c.id);
+      const jid = await resolveJid(c.id);
       await gw('chat_name', { jid, name, only_if_null: !c.name }).catch(() => {});
       if (c.phoneNumber && isLidUser(c.id)) await gw('chat_name', { jid: jidNormalizedUser(c.phoneNumber), name, only_if_null: !c.name }).catch(() => {});
     }
