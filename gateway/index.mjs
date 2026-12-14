@@ -94,9 +94,28 @@ async function waitForApproval() {
   }
 }
 
-// Única puerta a la base
+// Única puerta a la base: máximo 6 llamadas simultáneas y reintentos ante fallos de red.
+let gwActive = 0;
+const gwWaiting = [];
+async function gwSlot() {
+  if (gwActive < 6) { gwActive++; return; }
+  await new Promise((resolve) => gwWaiting.push(resolve));
+  gwActive++;
+}
+function gwRelease() { gwActive--; const next = gwWaiting.shift(); if (next) next(); }
+async function restRetry(pathname, body, extraHeaders) {
+  const delays = [300, 1000, 2500, 5000];
+  for (let attempt = 0; ; attempt++) {
+    await gwSlot();
+    try { return await rest(pathname, body, extraHeaders); }
+    catch (e) {
+      if (attempt >= delays.length) throw e;
+      await new Promise((r) => setTimeout(r, delays[attempt]));
+    } finally { gwRelease(); }
+  }
+}
 async function gw(op, args = {}) {
-  const r = await rest('/rest/v1/rpc/wa_gw', { p_device: device.id, p_token: device.token, p_op: op, p_args: args });
+  const r = await restRetry('/rest/v1/rpc/wa_gw', { p_device: device.id, p_token: device.token, p_op: op, p_args: args });
   if (!r.ok) {
     const message = typeof r.data === 'object' && r.data ? r.data.message || JSON.stringify(r.data) : String(r.data);
     if (/GATEWAY_UNAUTHORIZED/.test(message)) {
@@ -128,52 +147,89 @@ async function setSession(fields) {
   catch (e) { logger.error({ error: e.message }, 'No se pudo actualizar el estado'); }
 }
 
-// ---- Estado de autenticación de Baileys guardado en Supabase (wa_auth vía wa_gw) ----
+// ---- Estado de autenticación de Baileys ----
+// Se carga completo en memoria al arrancar (las lecturas no tocan la red: WhatsApp pide cientos de claves a la vez
+// al sincronizar) y los cambios se guardan en Supabase por lotes, con reintentos.
 const toJson = (value) => JSON.parse(JSON.stringify(value, BufferJSON.replacer));
 const fromJson = (value) => value == null ? null : JSON.parse(JSON.stringify(value), BufferJSON.reviver);
+const authCache = new Map();          // id -> JSON (formato BufferJSON)
+const authPending = new Map();        // id -> JSON | null (null = borrar)
+let authLoaded = false, authFlushing = null, authFlushTimer = null;
+
+async function loadAllAuth() {
+  authCache.clear();
+  let after = '', total = 0;
+  for (;;) {
+    const page = await gw('auth_page', { after, limit: 500 });
+    for (const row of page || []) authCache.set(row.id, row.data);
+    total += (page || []).length;
+    if (!page || page.length < 500) break;
+    after = page[page.length - 1].id;
+  }
+  authLoaded = true;
+  logger.info({ keys: total }, 'Claves de WhatsApp cargadas en memoria');
+}
+function authWrite(id, json) {
+  if (json == null) authCache.delete(id); else authCache.set(id, json);
+  authPending.set(id, json);
+  if (!authFlushTimer) authFlushTimer = setTimeout(() => { authFlushTimer = null; flushAuth(); }, 300);
+}
+async function flushAuth() {
+  if (authFlushing) return authFlushing;
+  authFlushing = (async () => {
+    let failures = 0;
+    while (authPending.size) {
+      const batch = [...authPending.entries()].slice(0, 200);
+      const rows = batch.filter(([, v]) => v != null).map(([id, data]) => ({ id, data }));
+      const remove = batch.filter(([, v]) => v == null).map(([id]) => id);
+      try {
+        await gw('auth_set', { rows, remove });
+        for (const [id, v] of batch) if (authPending.get(id) === v) authPending.delete(id);
+        failures = 0;
+      } catch (e) {
+        failures++;
+        logger.error({ error: e.message, pending: authPending.size }, 'No se pudieron guardar claves; reintentando');
+        await new Promise((r) => setTimeout(r, Math.min(30000, 1000 * 2 ** failures)));
+      }
+    }
+  })().finally(() => { authFlushing = null; });
+  return authFlushing;
+}
 
 async function useSupabaseAuthState() {
-  const rows = await gw('auth_get', { ids: ['creds'] });
-  const creds = fromJson(rows?.[0]?.data) || initAuthCreds();
+  if (!authLoaded) await loadAllAuth();
+  const creds = fromJson(authCache.get('creds')) || initAuthCreds();
   const keys = {
     async get(type, ids) {
       const out = {};
-      try {
-        for (let i = 0; i < ids.length; i += 200) {
-          const chunk = ids.slice(i, i + 200).map(id => `${type}-${id}`);
-          const found = await gw('auth_get', { ids: chunk });
-          for (const row of found || []) {
-            const id = row.id.slice(type.length + 1);
-            let value = fromJson(row.data);
-            if (type === 'app-state-sync-key' && value) value = proto.Message.AppStateSyncKeyData.fromObject(value);
-            out[id] = value;
-          }
-        }
-      } catch (e) { logger.error({ error: e.message }, 'wa_auth get'); }
+      for (const id of ids) {
+        const raw = authCache.get(`${type}-${id}`);
+        if (raw === undefined) continue;
+        let value = fromJson(raw);
+        if (type === 'app-state-sync-key' && value) value = proto.Message.AppStateSyncKeyData.fromObject(value);
+        out[id] = value;
+      }
       return out;
     },
     async set(data) {
-      const rows = [], remove = [];
       for (const type of Object.keys(data)) {
         for (const id of Object.keys(data[type])) {
           const value = data[type][id];
-          if (value) rows.push({ id: `${type}-${id}`, data: toJson(value) });
-          else remove.push(`${type}-${id}`);
+          authWrite(`${type}-${id}`, value ? toJson(value) : null);
         }
       }
-      try {
-        for (let i = 0; i < Math.max(rows.length, remove.length); i += 200) {
-          await gw('auth_set', { rows: rows.slice(i, i + 200), remove: remove.slice(i, i + 200) });
-        }
-      } catch (e) { logger.error({ error: e.message }, 'wa_auth set'); }
     }
   };
   return {
     state: { creds, keys },
-    saveCreds: async () => { try { await gw('auth_set', { rows: [{ id: 'creds', data: toJson(creds) }] }); } catch (e) { logger.error({ error: e.message }, 'creds'); } }
+    saveCreds: async () => { authWrite('creds', toJson(creds)); await flushAuth(); }
   };
 }
-const clearAuth = () => gw('auth_clear').catch(e => logger.error({ error: e.message }, 'auth_clear'));
+async function clearAuth() {
+  authPending.clear();
+  authCache.clear();
+  await gw('auth_clear').catch(e => logger.error({ error: e.message }, 'auth_clear'));
+}
 
 // ---- Normalización de mensajes ----
 function canonicalJid(key) {
@@ -254,8 +310,9 @@ async function storeMessage(m, { incrementUnread }) {
 }
 
 // ---- Historial inicial (texto, sin archivos) ----
-async function storeHistory({ chats, messages }) {
+async function storeHistory({ chats, messages, contacts, syncType, progress }) {
   let saved = 0;
+  logger.info({ syncType, progress, chats: (chats || []).length, messages: (messages || []).length, contacts: (contacts || []).length }, 'Historial recibido');
   try {
     for (const m of messages || []) {
       if (!m.message || ignoredJid(m.key?.remoteJid || '')) continue;
@@ -376,6 +433,8 @@ async function start() {
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    const undecrypted = messages.filter(m => !m.message && m.messageStubType).length;
+    if (undecrypted) logger.warn({ undecrypted, type }, 'Mensajes que WhatsApp entregó sin poder descifrar (se pedirá reenvío)');
     for (const m of messages) {
       try { await storeMessage(m, { incrementUnread: type === 'notify' }); }
       catch (e) { logger.error({ error: e.message }, 'Error procesando mensaje'); }
@@ -394,6 +453,16 @@ async function start() {
     }
   });
 
+  const nameContacts = async (contacts) => {
+    for (const c of contacts || []) {
+      const name = c.name || c.notify || c.verifiedName;
+      if (!c.id || !name || ignoredJid(c.id)) continue;
+      const jid = isJidGroup(c.id) ? c.id : jidNormalizedUser(c.id);
+      await gw('chat_name', { jid, name, only_if_null: !c.name }).catch(() => {});
+      if (c.phoneNumber && isLidUser(c.id)) await gw('chat_name', { jid: jidNormalizedUser(c.phoneNumber), name, only_if_null: !c.name }).catch(() => {});
+    }
+  };
+  sock.ev.on('contacts.upsert', nameContacts);
   sock.ev.on('contacts.update', async (contacts) => {
     for (const c of contacts) {
       if (!c.id || !c.notify || ignoredJid(c.id)) continue;
@@ -404,6 +473,7 @@ async function start() {
 
 process.on('SIGTERM', async () => {
   stopping = true;
+  await Promise.race([flushAuth(), new Promise((r) => setTimeout(r, 8000))]).catch(() => {});
   if (device && currentStatus !== 'awaiting_approval') await setSession({ status: 'disconnected', message: 'Pasarela reiniciándose…' });
   process.exit(0);
 });
