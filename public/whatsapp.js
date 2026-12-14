@@ -127,7 +127,7 @@ async function waMarkRead(jid){
 
 function waStatusHTML(){
  const pending=waPendingDevice();
- if(pending&&waSession?.status!=='connected')return window.crmIdentity?.role==='admin'?'<strong>La pasarela de WhatsApp pide autorización.</strong> Se encendió en Railway '+esc(waTime(pending.created_at))+'. Autorízala para que aparezca el código QR; solo podrá manejar los chats de esta bandeja.':'<strong>La pasarela de WhatsApp espera autorización.</strong> Pídele al administrador que la autorice desde esta bandeja.';
+ if(pending&&waSession?.status!=='connected')return window.crmIdentity?.role==='admin'?'<strong>La pasarela de WhatsApp pide autorización.</strong> Se encendió en Railway (a las '+esc(waTime(pending.created_at))+'). Autorízala para que aparezca el código QR; solo podrá manejar los chats de esta bandeja.':'<strong>La pasarela de WhatsApp espera autorización.</strong> Pídele al administrador que la autorice desde esta bandeja.';
  if(!waSession)return '<strong>Pasarela de WhatsApp sin iniciar.</strong> Falta encender el servicio de conexión (Railway). El CRM funciona normalmente.';
  if(waSession.status==='connected'){
   if(waStale())return '<strong>Conexión por verificar.</strong> La pasarela no reporta señal en los últimos minutos. Los mensajes pueden tardar; revisa el servicio si persiste.';
