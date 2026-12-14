@@ -53,7 +53,7 @@ function setupNotice(){
  if(!st)return '';
  if(st.error)return `<div class="info-box danger">${esc(st.error)}</div>`;
  const s=st.settings||{};
- if(!st.configured)return `<section class="panel em-setup"><h2>Falta conectar Resend</h2><p>Las campañas salen por Resend (gratis hasta 1.000 contactos). ${admin()?'Para activarlo: crea una clave API en <a href="https://resend.com/api-keys" target="_blank" rel="noopener">resend.com/api-keys</a> (permiso «Full access») y guárdala en Supabase → Edge Functions → Secrets con el nombre <code>RESEND_API_KEY</code>. Puedes ir preparando campañas mientras tanto.':'Pídele al administrador que conecte Resend. Puedes ir preparando campañas mientras tanto.'}</p></section>`;
+ if(!st.configured)return `<section class="panel em-setup"><h2>Falta conectar Resend</h2><p>Las campañas salen por Resend (gratis hasta 1.000 contactos). ${admin()?'Para activarlo: crea una clave API en <a href="https://resend.com/api-keys" target="_blank" rel="noopener">resend.com/api-keys</a> (permiso «Full access») y guárdala en Netlify → crmbahia → Environment variables con el nombre <code>RESEND_API_KEY</code>. Puedes ir preparando campañas mientras tanto.':'Pídele al administrador que conecte Resend. Puedes ir preparando campañas mientras tanto.'}</p></section>`;
  if(s.domain_status!=='verified')return `<section class="panel em-setup"><div class="panel-head"><div><h2>Dominio ${esc(s.domain||'')} ${s.resend_domain_id?'pendiente de verificación':'sin conectar'}</h2><p>Hasta que el dominio esté verificado solo se pueden enviar pruebas al correo dueño de la cuenta de Resend.</p></div>${admin()?'<button type="button" class="primary" id="emOpenSettings">Configurar dominio</button>':''}</div></section>`;
  return '';
 }
@@ -70,8 +70,8 @@ function renderList(){
  `<div class="toolbar"><button type="button" class="primary" id="emNew">+ Nueva campaña</button>${admin()?'<button type="button" id="emSettingsBtn">Remitente y dominio</button>':''}<button type="button" id="emReload">↻ Actualizar métricas</button></div>`+
  `<section class="panel"><div class="table-wrap"><table class="em-table"><thead><tr><th>Campaña</th><th>Estado</th><th>Destinatarios</th><th>Fecha</th><th>Resultados</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="empty">Aún no hay campañas. Crea la primera con «+ Nueva campaña».</td></tr>'}</tbody></table></div></section>`;
  $('#emNew').onclick=()=>openEditor(null);
- if($('#emSettingsBtn'))$('#emSettingsBtn').onclick=()=>{em.mode='settings';render();};
- if($('#emOpenSettings'))$('#emOpenSettings').onclick=()=>{em.mode='settings';render();};
+ if($('#emSettingsBtn'))$('#emSettingsBtn').onclick=openSettings;
+ if($('#emOpenSettings'))$('#emOpenSettings').onclick=openSettings;
  $('#emReload').onclick=async()=>{$('#emReload').disabled=true;try{await call('refresh');}catch(e){toast(e.message);}await loadAll();render();};
  $$('[data-em-open]').forEach(b=>b.onclick=()=>openEditor(em.campaigns.find(c=>c.id===b.dataset.emOpen)));
  $$('[data-em-dup]').forEach(b=>b.onclick=async()=>{try{const r=await call('duplicate',{id:b.dataset.emDup});await loadAll();openEditor(r.campaign);}catch(e){toast(e.message);}});
@@ -232,15 +232,16 @@ async function launchFlow(resume){
 }
 
 // ---------- Vista: remitente y dominio ----------
+async function openSettings(){em.mode='settings';render();try{em.status=await call('status');}catch(e){toast(e.message);}if(view==='email'&&em.mode==='settings')render();}
 function renderSettings(){
  const st=em.status||{},s=st.settings||{};
  const recs=Array.isArray(s.dns_records)?s.dns_records:[];
  const stLabel={verified:'Verificado ✓',pending:'Pendiente',not_started:'Sin verificar',failed:'Falló la verificación',temporary_failure:'Falla temporal'}[s.domain_status]||(s.domain_status||'Sin conectar');
  $('#main').innerHTML=title('EMAIL MARKETING','Remitente y dominio.','Configura desde qué correo salen las campañas.')+
  `<div class="toolbar"><button type="button" id="emBack">← Volver a campañas</button></div>`+
- (st.configured?'':`<div class="info-box danger"><strong>Falta conectar Resend.</strong> Crea una clave API en <a href="https://resend.com/api-keys" target="_blank" rel="noopener">resend.com/api-keys</a> y guárdala en Supabase → Edge Functions → Secrets como <code>RESEND_API_KEY</code>.</div>`)+
- `<section class="panel"><div class="panel-head"><div><h2>Dominio ${esc(s.domain||'')}</h2><p>Estado: <strong>${esc(stLabel)}</strong></p></div><div class="button-group">${s.resend_domain_id?'<button type="button" class="primary" id="emVerify">Verificar ahora</button>':'<button type="button" class="primary" id="emSetup">Conectar dominio</button>'}</div></div>
- ${recs.length?`<p>Agrega estos registros DNS donde administras <strong>${esc(s.domain)}</strong> (por ejemplo en GoDaddy, Hostinger o Cloudflare). Después pulsa «Verificar ahora»; puede tardar desde minutos hasta unas horas.</p><div class="table-wrap"><table class="em-dns"><thead><tr><th>Tipo</th><th>Nombre</th><th>Valor</th><th>Prioridad</th><th>Estado</th></tr></thead><tbody>${recs.map(r=>`<tr><td>${esc(r.type)}</td><td><code>${esc(r.name)}</code></td><td><code class="em-wrap">${esc(r.value)}</code> <button type="button" data-copy="${esc(r.value)}">Copiar</button></td><td>${esc(r.priority??'')}</td><td>${esc(r.status||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="subtle">Al conectar el dominio aparecerán aquí los registros DNS que debes agregar.</p>'}
+ (st.configured?'':`<div class="info-box danger"><strong>Falta conectar Resend.</strong> Crea una clave API en <a href="https://resend.com/api-keys" target="_blank" rel="noopener">resend.com/api-keys</a> (permiso «Full access») y guárdala en Netlify → crmbahia → Environment variables como <code>RESEND_API_KEY</code>.</div>`)+
+ `<section class="panel"><div class="panel-head"><div><h2>Dominio ${esc(s.domain||'')}</h2><p>Estado: <strong>${esc(stLabel)}</strong></p></div><div class="button-group">${s.resend_domain_id?(s.domain_status==='verified'?'<button type="button" id="emVerify">Revisar estado</button>':'<button type="button" class="primary" id="emVerify">Verificar ahora</button>'):'<button type="button" class="primary" id="emSetup">Conectar dominio</button>'}</div></div>
+ ${s.domain_status==='verified'?`<div class="info-box"><strong>✓ Dominio listo.</strong> Las campañas salen desde <strong>${esc(s.from_email||('@'+s.domain))}</strong>, con seguimiento de aperturas y clics. No tienes que hacer nada más aquí.</div>`:''}${recs.length&&s.domain_status!=='verified'?`<p>Agrega estos registros DNS donde administras <strong>${esc(s.domain)}</strong> (por ejemplo en GoDaddy, Hostinger o Cloudflare). Después pulsa «Verificar ahora»; puede tardar desde minutos hasta unas horas.</p><div class="table-wrap"><table class="em-dns"><thead><tr><th>Tipo</th><th>Nombre</th><th>Valor</th><th>Prioridad</th><th>Estado</th></tr></thead><tbody>${recs.map(r=>`<tr><td>${esc(r.type)}</td><td><code>${esc(r.name)}</code></td><td><code class="em-wrap">${esc(r.value)}</code> <button type="button" data-copy="${esc(r.value)}">Copiar</button></td><td>${esc(r.priority??'')}</td><td>${esc(r.status||'')}</td></tr>`).join('')}</tbody></table></div>`:(s.domain_status==='verified'?'':'<p class="subtle">Al conectar el dominio aparecerán aquí los registros DNS que debes agregar.</p>')}
  </section>
  <section class="panel"><h2>Remitente</h2><form id="emSender"><div class="form-grid"><label>Nombre que ven los clientes<input name="from_name" maxlength="80" value="${esc(s.from_name||'')}"></label><label>Correo remitente<input name="from_email" type="email" value="${esc(s.from_email||'')}"></label></div><label>Las respuestas llegan a (opcional)<input name="reply_to" type="email" value="${esc(s.reply_to||'')}" placeholder="ventas@bahiainmobiliaria.casa o un Gmail"></label><button type="submit" class="primary">Guardar remitente</button></form></section>`;
  $('#emBack').onclick=()=>{em.mode='list';render();};
@@ -263,5 +264,5 @@ render=function(){
   $$('nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  }else beforeEmailRender();
 };
-navButton.addEventListener('click',()=>{em.mode='list';});
+navButton.addEventListener('click',()=>{em.mode='list';em.loaded=false;});
 })();
