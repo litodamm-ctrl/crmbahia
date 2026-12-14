@@ -223,8 +223,13 @@ async function handle(action: string, body: any, me: { name: string; email: stri
       if (!admin) throw new Problem("Solo el administrador puede verificar el dominio.", 403);
       const s = await settings();
       if (!s.resend_domain_id) throw new Problem("Primero conecta el dominio.");
-      await resend("POST", `/domains/${s.resend_domain_id}/verify`);
-      const r = await resend("GET", `/domains/${s.resend_domain_id}`);
+      // Si ya está verificado no se fuerza otra revisión (Resend lo pondría «pendiente» mientras revisa).
+      let r = await resend("GET", `/domains/${s.resend_domain_id}`);
+      if (r.ok && r.data?.status !== "verified") {
+        await resend("POST", `/domains/${s.resend_domain_id}/verify`);
+        await new Promise((done) => setTimeout(done, 4000));
+        r = await resend("GET", `/domains/${s.resend_domain_id}`);
+      }
       if (!r.ok) throw new Problem("No se pudo consultar el dominio: " + resendError(r), 502);
       await db.from("email_settings").update({ domain_status: r.data.status, dns_records: r.data.records || [], updated_at: new Date().toISOString() }).eq("id", "main");
       return { settings: publicSettings(await settings()) };
