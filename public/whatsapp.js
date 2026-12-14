@@ -13,7 +13,13 @@ window.waSessionInfo=null;
 const waNavButton=document.createElement('button');
 waNavButton.dataset.view='whatsapp';
 waNavButton.innerHTML='✆ <span>WhatsApp</span><em class="wa-nav-badge" hidden></em>';
-$('nav').insertBefore(waNavButton,$('[data-view=conversaciones]')||$('[data-view=canales]')||null);
+// WhatsApp y Clientes van arriba, justo después de «Mi día»: los chats y los clientes son lo primero del día.
+{
+ const nav=$('nav'),home=$('nav [data-view=inicio]');
+ nav.insertBefore(waNavButton,home?home.nextSibling:nav.firstChild);
+ const clients=$('nav [data-view=clientes]');
+ if(clients)nav.insertBefore(clients,waNavButton.nextSibling);
+}
 
 function waDigits(value){return String(value||'').replace(/\D/g,'');}
 function waPhoneOf(chat){return waDigits(chat.phone)||(/@s\.whatsapp\.net$/.test(chat.jid)?waDigits(chat.jid.split('@')[0]):'');}
