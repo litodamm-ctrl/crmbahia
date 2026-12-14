@@ -2,7 +2,7 @@ const fs = require('fs'), path = require('path'), assert = require('node:assert/
 const root = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
-const required = ['index.html', 'styles.css', 'core.js', 'app.js', 'access.js', 'professional.js', 'transport.js', 'supabase-config.js', 'whatsapp.js', 'multichat.js', 'inbox.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const required = ['index.html', 'styles.css', 'core.js', 'app.js', 'access.js', 'professional.js', 'transport.js', 'supabase-config.js', 'whatsapp.js', 'email-template.js', 'email-marketing.js', 'multichat.js', 'inbox.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 for (const name of required) assert.ok(fs.existsSync(path.join(root, 'public', name)), 'Falta public/' + name);
 
 const html = read('public/index.html');
