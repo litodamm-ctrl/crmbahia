@@ -3,7 +3,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 // Campañas de email del CRM Bahia Investment sobre Resend Broadcasts.
-// La clave de Resend vive solo aquí (secreto RESEND_API_KEY de Supabase); el navegador nunca la ve.
+// La clave de Resend vive en el servidor (secreto de Supabase o variable de Netlify vía el puente); el navegador nunca la ve.
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
