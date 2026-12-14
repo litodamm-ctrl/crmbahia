@@ -196,14 +196,15 @@ async function handle(action: string, body: any, me: { name: string; email: stri
       if (!admin) throw new Problem("Solo el administrador puede configurar el dominio.", 403);
       let s = await settings();
       if (!s.resend_domain_id) {
-        let r = await resend("POST", "/domains", { name: s.domain, open_tracking: true, click_tracking: true });
-        if (!r.ok && r.status === 422) r = await resend("POST", "/domains", { name: s.domain });
-        if (!r.ok) {
-          const all = await resend("GET", "/domains");
-          const found = (all.data?.data || []).find((d: any) => d.name === s.domain);
-          if (!found) throw new Problem("Resend no aceptó el dominio: " + resendError(r) + ". Si tu plan ya usa sus dominios, crea un equipo nuevo en Resend para Bahía Inmobiliaria.");
-          r = await resend("GET", `/domains/${found.id}`);
-        }
+        // Primero se reutiliza el dominio si ya existe en Resend (de preferencia el verificado); solo si no existe se crea.
+        const all = await resend("GET", "/domains");
+        const same = (all.data?.data || []).filter((d: any) => d.name === s.domain);
+        const found = same.find((d: any) => d.status === "verified") || same[0];
+        let r = found
+          ? await resend("GET", `/domains/${found.id}`)
+          : await resend("POST", "/domains", { name: s.domain, open_tracking: true, click_tracking: true });
+        if (!found && !r.ok && r.status === 422) r = await resend("POST", "/domains", { name: s.domain });
+        if (!r.ok) throw new Problem("Resend no aceptó el dominio: " + resendError(r) + ".");
         await db.from("email_settings").update({ resend_domain_id: r.data.id, domain_status: r.data.status, dns_records: r.data.records || [], updated_at: new Date().toISOString() }).eq("id", "main");
         s = await settings();
       }
