@@ -66,3 +66,6 @@
 
 /* Aviso de filtro activo */
 .fg-alert{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#fff7e0;border:1px solid #e8cf86;color:#5f4a12;border-radius:10px;padding:12px 16px;margin:0 0 18px;font-size:13px}.fg-alert button{padding:8px 14px}.project-card.fg-selected{border-color:#b9cc95;box-shadow:0 0 0 2px #dce9a9}.fg-pill{background:#dce9a9;color:#173d32;border-radius:999px;padding:2px 8px;letter-spacing:.5px}
+
+/* WhatsApp desde clientes */
+.row-actions{white-space:nowrap}.row-actions .text-button{display:inline-block}.wa-lead-btn{color:#1f7a4d!important;font-weight:700}.wa-lead-open{margin-left:auto}.wa-new-chat{line-height:1.7}
