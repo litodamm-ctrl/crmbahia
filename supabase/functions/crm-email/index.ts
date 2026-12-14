@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 // Campañas de email del CRM Bahia Investment sobre Resend Broadcasts.
 // La clave de Resend vive solo aquí (secreto RESEND_API_KEY de Supabase); el navegador nunca la ve.
@@ -16,6 +17,20 @@ class Problem extends Error { constructor(message: string, public status = 400) 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const db = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const RESEND_KEY = Deno.env.get("RESEND_API_KEY") || "";
+// Si la clave no está en Supabase, se usa la que está guardada en Netlify a través del puente protegido.
+const PROXY_URL = "https://crmbahia.netlify.app/.netlify/functions/resend-proxy";
+const requestJwt = new AsyncLocalStorage<string>();
+let proxyReady: { ok: boolean; at: number } | null = null;
+async function proxyConfigured() {
+  if (proxyReady && Date.now() - proxyReady.at < 60000) return proxyReady.ok;
+  try {
+    const r = await fetch(PROXY_URL, { method: "GET" });
+    const j = await r.json();
+    proxyReady = { ok: !!j?.configured, at: Date.now() };
+  } catch { proxyReady = { ok: false, at: Date.now() }; }
+  return proxyReady.ok;
+}
+const resendConfigured = async () => !!RESEND_KEY || await proxyConfigured();
 const MAX_SEGMENTS = 3; // plan gratuito de Resend Marketing
 const EMAIL_RE = /^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]{2,}$/;
 const UNSUB = "{{{RESEND_UNSUBSCRIBE_URL}}}";
@@ -23,21 +38,35 @@ const UNSUB = "{{{RESEND_UNSUBSCRIBE_URL}}}";
 // ---------- Resend ----------
 let lastCall = 0;
 async function resend(method: string, path: string, body?: unknown): Promise<{ ok: boolean; status: number; data: any }> {
-  if (!RESEND_KEY) throw new Problem("Falta conectar Resend: agrega el secreto RESEND_API_KEY en Supabase.", 503);
+  if (!RESEND_KEY && !(await proxyConfigured())) throw new Problem("Falta conectar Resend: agrega la clave RESEND_API_KEY en Netlify o en Supabase.", 503);
   for (let attempt = 0; attempt < 4; attempt++) {
     const wait = lastCall + 125 - Date.now(); // ≤ 8 llamadas por segundo (límite de Resend: 10)
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastCall = Date.now();
-    const response = await fetch("https://api.resend.com" + path, {
-      method,
-      headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (response.status === 429) { await new Promise((r) => setTimeout(r, 1000 * (attempt + 1))); continue; }
-    const text = await response.text();
-    let data: any = null;
-    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
-    return { ok: response.ok, status: response.status, data };
+    let status: number, data: any = null;
+    if (RESEND_KEY) {
+      const response = await fetch("https://api.resend.com" + path, {
+        method,
+        headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      status = response.status;
+      const text = await response.text();
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    } else {
+      const response = await fetch(PROXY_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${requestJwt.getStore() || ""}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ method, path, body }),
+      });
+      const out = await response.json().catch(() => null);
+      if (!response.ok || !out || typeof out.status !== "number") {
+        throw new Problem("El puente de Resend en Netlify respondió: " + String(out?.error || response.status), 502);
+      }
+      status = out.status; data = out.data;
+    }
+    if (status === 429) { await new Promise((r) => setTimeout(r, 1000 * (attempt + 1))); continue; }
+    return { ok: status >= 200 && status < 300, status, data };
   }
   return { ok: false, status: 429, data: { message: "Resend está limitando las solicitudes; intenta en un minuto." } };
 }
@@ -147,7 +176,7 @@ async function handle(action: string, body: any, me: { name: string; email: stri
   switch (action) {
     case "status": {
       const s = await settings();
-      return { configured: !!RESEND_KEY, settings: publicSettings(s), role: me.role };
+      return { configured: await resendConfigured(), settings: publicSettings(s), role: me.role };
     }
 
     case "settings-save": {
@@ -378,7 +407,7 @@ Deno.serve(async (req) => {
     if (!m?.active) throw new Problem("Tu cuenta no está autorizada en el CRM.", 403);
     let body: any;
     try { body = await req.json(); } catch { throw new Problem("Datos inválidos."); }
-    return json(await handle(String(body?.action || ""), body, { name: m.name || m.email, email: m.email, role: m.role }));
+    return json(await requestJwt.run(jwt, () => handle(String(body?.action || ""), body, { name: m.name || m.email, email: m.email, role: m.role })));
   } catch (e) {
     if (e instanceof Problem) return json({ error: e.message }, e.status);
     console.error(e);
