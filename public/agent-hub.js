@@ -157,12 +157,33 @@ function paintReco(){
  box.querySelector('[data-reco=use]')?.addEventListener('click',()=>{const ta=form.elements.body;if(ta.value.trim()&&!confirm('¿Reemplazar el texto que ya escribiste?'))return;ta.value=state_.text;ta.dispatchEvent(new Event('input'));ta.focus();});
  box.querySelector('[data-reco=again]')?.addEventListener('click',()=>recommend(chat,true));
 }
-function tagAgentMessages(chat){
- const jobs=jobsByChat.get(chat.jid);
- if(!jobs){jobsByChat.set(chat.jid,[]);sb.from('wa_agent_jobs').select('reply').eq('chat_jid',chat.jid).eq('status','done').order('created_at',{ascending:false}).limit(40).then(({data})=>{jobsByChat.set(chat.jid,(data||[]).map(j=>j.reply).filter(Boolean));if(waActiveJid===chat.jid)tagAgentMessages(chat);});return;}
- if(!jobs.length)return;
+// Quién envió cada mensaje saliente: bot, persona desde el CRM o celular
+const LAUNCH=Date.parse('2026-12-15T01:00:00Z');
+function labelSenders(){
+ const bubbles=[...document.querySelectorAll('#waTimeline .wa-bubble')];
  const name=cfg().name;
- $$('#waTimeline .wa-bubble.mine').forEach(b=>{const p=b.querySelector('p');if(p&&!b.querySelector('.ag-tag')&&jobs.includes(p.textContent))p.insertAdjacentHTML('beforebegin',`<small class="ag-tag">🤖 ${esc(name)} · respuesta nocturna</small>`);});
+ waMessages.forEach((m,i)=>{
+  const b=bubbles[i];if(!b||!m.from_me||b.querySelector('.ag-tag'))return;
+  const who=String(m.sender||'');let html='';
+  if(/^Agente IA/i.test(who))html=`<small class="ag-tag ag-tag-bot">🤖 ${esc(name)} · bot</small>`;
+  else if(who==='WhatsApp del celular')html='<small class="ag-tag ag-tag-phone">📱 Enviado desde el celular</small>';
+  else if(who)html=`<small class="ag-tag ag-tag-person">👤 ${esc(who)}</small>`;
+  else if(Date.parse(m.ts)>LAUNCH)html='<small class="ag-tag ag-tag-phone">📱 Enviado desde el celular</small>';
+  if(html)b.insertAdjacentHTML('afterbegin',html);
+ });
+ bubbles.slice(waMessages.length).forEach(b=>{if(b.classList.contains('mine')&&!b.querySelector('.ag-tag'))b.insertAdjacentHTML('afterbegin',`<small class="ag-tag ag-tag-person">👤 ${esc(window.crmIdentity?.name||'Tú')}</small>`);});
+}
+// Pausar / reanudar el bot en un chat
+function pauseButton(chat){
+ const head=$('#waThread .wa-thread-head');if(!head||waIsGroup(chat)||head.querySelector('.ag-pause'))return;
+ const paused=!!chat.agent_paused;
+ head.insertAdjacentHTML('beforeend',`<button type="button" class="ag-pause ${paused?'is-paused':''}" title="${paused?'El bot no responderá este chat en la noche. Pulsa para reactivarlo.':'El bot puede responder este chat en la noche. Pulsa para pausarlo solo aquí.'}">${paused?'⏸ Bot pausado en este chat':'🤖 Bot activo en este chat'}</button>`);
+ head.querySelector('.ag-pause').onclick=async()=>{
+  const {error}=await sb.rpc('wa_chat_set_agent',{p_jid:chat.jid,p_paused:!paused});
+  if(error){toast('No se pudo cambiar: '+error.message);return;}
+  chat.agent_paused=!paused;const real=waChats.find(c=>c.jid===chat.jid);if(real)real.agent_paused=!paused;
+  toast(!paused?'Bot pausado en este chat. Solo responderá el equipo.':'Bot reactivado en este chat.');waRenderThread();
+ };
 }
 const prevThread=waRenderThread;
 waRenderThread=function(){
@@ -172,7 +193,7 @@ waRenderThread=function(){
  const a=cfg();
  const old=$('#waAiDraft');if(old){old.textContent='✧ Recomendar respuesta';old.onclick=e=>{e.preventDefault();recommend(chat,true);};}
  else{const bar=$('#waComposer .chat-quick-actions');if(bar){bar.insertAdjacentHTML('beforeend','<button type="button" id="waAiDraft">✧ Recomendar respuesta</button>');$('#waAiDraft').onclick=e=>{e.preventDefault();recommend(chat,true);};}}
- paintReco();tagAgentMessages(chat);
+ paintReco();labelSenders();pauseButton(chat);
  if(waMessagesLoaded&&a.recommend){
   const last=[...waMessages].reverse().find(m=>!m.from_me),lastAny=waMessages[waMessages.length-1];
   if(last&&!lastAny?.from_me&&!recoCache.has(chat.jid+'|'+last.id))loadAi().then(info=>{if(info?.ready&&waActiveJid===chat.jid)recommend(chat,false);});
@@ -184,7 +205,16 @@ renderWhatsapp=function(){
  prevRenderWa();
  const a=cfg(),strip=$('#waStatusStrip');if(!strip)return;
  const night=AgentKit.inNight(a);
- strip.insertAdjacentHTML('afterend',`<div class="ag-wa-note"><span>${night?'🌙':'✧'} <strong>${esc(a.name)}</strong> ${night?`está atendiendo sola hasta las ${esc(a.night.end)}.`:a.night.enabled?`recomienda respuestas; atiende sola de ${esc(a.night.start)} a ${esc(a.night.end)}.`:'recomienda respuestas (modo nocturno apagado).'}</span><button type="button" class="link-button" id="agOpenHub">Configurar agente</button></div>`);
+ strip.insertAdjacentHTML('afterend',`<div class="ag-wa-note ${a.night.enabled?'':'is-off'}"><span>${night?'🌙':'✧'} <strong>${esc(a.name)}</strong> ${night?`está atendiendo sola hasta las ${esc(a.night.end)}.`:a.night.enabled?`recomienda respuestas; atiende sola de ${esc(a.night.start)} a ${esc(a.night.end)}.`:'recomienda respuestas. <strong>Bot nocturno apagado.</strong>'}</span><span class="button-group"><button type="button" class="${a.night.enabled?'ag-off':'primary'}" id="agToggleBot">${a.night.enabled?'⏻ Apagar bot':'⏻ Encender bot'}</button><button type="button" class="link-button" id="agOpenHub">Configurar agente</button></span></div>`);
  $('#agOpenHub').onclick=()=>{view='agente';render();};
+ $('#agToggleBot').onclick=async()=>{
+  const base=AgentKit.config(state.salesAgent),on=!base.night.enabled;
+  if(!remoteReady){toast('Sin conexión con el CRM; intenta de nuevo.');return;}
+  $('#agToggleBot').disabled=true;
+  state.salesAgent={...base,night:{...base.night,enabled:on}};
+  save(on?'Bot nocturno encendido':'Bot nocturno apagado');await saveQueue;
+  toast(on?`Bot encendido: responderá solo de ${base.night.start} a ${base.night.end}.`:'Bot apagado: ya no responderá solo. Las recomendaciones de día siguen activas.');
+  render();
+ };
 };
 })();
