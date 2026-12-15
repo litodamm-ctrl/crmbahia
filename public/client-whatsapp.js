@@ -22,6 +22,49 @@ function leadForPhone(phone){
  return state.leads.find(c=>!c.duplicateOf&&waDigits(c.phone).slice(-10)===tail)||null;
 }
 
+// Todos los clientes con celular aparecen en la bandeja como un chat, aunque todavía no haya mensajes.
+function virtualChats(){
+ const tails=new Set(),uids=new Set();
+ for(const c of waChats){
+  if(waIsGroup(c))continue;
+  const t=waPhoneOf(c).slice(-10);if(t)tails.add(t);
+  if(c.lead_uid)uids.add(c.lead_uid);
+  const l=waLeadFor(c);if(l)uids.add(l.uid);
+ }
+ const out=[],seen=new Set();
+ for(const lead of state.leads){
+  if(lead.duplicateOf||uids.has(lead.uid))continue;
+  const phone=normalizePhone(lead.phone);if(!phone)continue;
+  const tail=phone.slice(-10);if(tails.has(tail)||seen.has(tail))continue;
+  seen.add(tail);
+  out.push({jid:phone+'@s.whatsapp.net',phone,name:lead.name,lead_uid:lead.uid,preview:'Sin mensajes todavía · '+(lead.stage||'Nuevo'),last_at:null,unread:0,isNew:true,virtual:true,_last:Date.parse(lead.last)||0});
+ }
+ return out.sort((a,b)=>b._last-a._last||String(a.name).localeCompare(String(b.name),'es'));
+}
+const baseFiltered=waFilteredChats;
+waFilteredChats=function(){
+ const real=waFilter==='nochat'?[]:baseFiltered();
+ if(waFilter==='unread'||waFilter==='unlinked')return real;
+ const query=CRM.norm(waSearch);
+ let virt=virtualChats();
+ if(query)virt=virt.filter(c=>{const lead=state.leads.find(l=>l.uid===c.lead_uid);return CRM.norm([c.name,c.phone,lead?.project,lead?.owner].join(' ')).includes(query);});
+ return real.concat(virt);
+};
+const baseOpenChat=waOpenChat;
+waOpenChat=function(jid){
+ if(!waChats.some(c=>c.jid===jid)){
+  const v=virtualChats().find(c=>c.jid===jid);
+  if(v){delete v._last;waChats.push(v);}
+ }
+ baseOpenChat(jid);
+};
+const baseRenderWhatsapp=renderWhatsapp;
+renderWhatsapp=function(){
+ baseRenderWhatsapp();
+ const sel=$('#waFilterBox');
+ if(sel&&!sel.querySelector('option[value="nochat"]'))sel.insertAdjacentHTML('beforeend',`<option value="nochat" ${waFilter==='nochat'?'selected':''}>Clientes sin conversación</option>`);
+};
+
 // Borradores por chat: no se pierden cuando llega un mensaje o se cambia de chat.
 const drafts=new Map();
 
