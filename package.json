@@ -8,6 +8,8 @@
   "test": "node scripts/test-virtual-agent.cjs"
  },
  "dependencies": {
-  "@supabase/supabase-js": "^2.49.4"
+  "@anthropic-ai/sdk": "^1.21.0",
+  "@supabase/supabase-js": "^2.49.4",
+  "openai": "^5.23.2"
  }
 }
