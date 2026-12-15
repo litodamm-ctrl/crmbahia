@@ -3,7 +3,7 @@
 // prueba del agente, actividad nocturna y recomendaciones automáticas en la pestaña WhatsApp.
 (function(){
 let aiInfo=null,aiLoading=null,hubTab='config',hubDraft=null,testHistory=[];
-const recoCache=new Map();const jobsByChat=new Map();
+const recoCache=new Map();const jobsByChat=new Map();const forced=new Set();
 let aiCheckedAt=0;
 function loadAi(){
  if(aiInfo?.ready)return Promise.resolve(aiInfo);
@@ -128,9 +128,9 @@ window.agentHubSet=(fields)=>{hubDraft={...(hubDraft||structuredClone(cfg())),..
 
 // ---------- Recomendaciones en la pestaña WhatsApp ----------
 async function recommend(chat,force){
- const last=[...waMessages].reverse().find(m=>!m.from_me);
- if(!last)return;
- const key=chat.jid+'|'+last.id;
+ const lastAny=waMessages[waMessages.length-1];
+ const key=chat.jid+'|'+(lastAny?.id||'nuevo');
+ if(force)forced.add(key);
  if(!force&&recoCache.has(key))return;
  recoCache.set(key,{loading:true});paintReco();
  try{
@@ -143,14 +143,16 @@ async function recommend(chat,force){
 function paintReco(){
  const chat=waChats.find(c=>c.jid===waActiveJid);const form=$('#waComposer');
  if(!chat||!form||!waMessagesLoaded)return;
- const last=[...waMessages].reverse().find(m=>!m.from_me);
  const lastAny=waMessages[waMessages.length-1];
+ const key=chat.jid+'|'+(lastAny?.id||'nuevo');
  $('#agReco')?.remove();
- if(!last||lastAny?.from_me)return;
- const state_=recoCache.get(chat.jid+'|'+last.id)||{};
+ // Se muestra sola cuando el cliente escribió de último; si no, solo al pedirla con el botón
+ if(!forced.has(key)&&(!lastAny||lastAny.from_me))return;
+ const state_=recoCache.get(key)||{};
  const a=cfg();
  const box=document.createElement('div');box.id='agReco';box.className='ag-reco';
- box.innerHTML=`<div class="ag-reco-head"><strong>✧ Respuesta recomendada por ${esc(a.name)}</strong><span class="subtle">${state_.loading?'Escribiendo…':''}</span></div>${state_.text?`<p>${esc(state_.text)}</p><div class="button-group"><button type="button" class="primary" data-reco="use">Usar respuesta</button><button type="button" data-reco="again">Otra opción</button></div>`:state_.error?`<p class="danger">${esc(state_.error)}</p><button type="button" data-reco="again">Reintentar</button>`:state_.loading?'':`<button type="button" class="primary" data-reco="again">Recomendar respuesta</button>`}`;
+ const what=!lastAny?'Primer mensaje sugerido':lastAny.from_me?'Seguimiento sugerido':'Respuesta recomendada';
+ box.innerHTML=`<div class="ag-reco-head"><strong>✧ ${what} por ${esc(a.name)}</strong><span class="subtle">${state_.loading?'Escribiendo…':''}</span></div>${state_.text?`<p>${esc(state_.text)}</p><div class="button-group"><button type="button" class="primary" data-reco="use">Usar respuesta</button><button type="button" data-reco="again">Otra opción</button></div>`:state_.error?`<p class="danger">${esc(state_.error)}</p><button type="button" data-reco="again">Reintentar</button>`:state_.loading?'':`<button type="button" class="primary" data-reco="again">Recomendar respuesta</button>`}`;
  form.parentNode.insertBefore(box,form);
  box.querySelector('[data-reco=use]')?.addEventListener('click',()=>{const ta=form.elements.body;if(ta.value.trim()&&!confirm('¿Reemplazar el texto que ya escribiste?'))return;ta.value=state_.text;ta.dispatchEvent(new Event('input'));ta.focus();});
  box.querySelector('[data-reco=again]')?.addEventListener('click',()=>recommend(chat,true));
@@ -169,7 +171,7 @@ waRenderThread=function(){
  if(!chat||!$('#waComposer'))return;
  const a=cfg();
  const old=$('#waAiDraft');if(old){old.textContent='✧ Recomendar respuesta';old.onclick=e=>{e.preventDefault();recommend(chat,true);};}
- else{const bar=$('#waComposer .chat-quick-actions');if(bar)bar.insertAdjacentHTML('beforeend','<button type="button" id="waAiDraft">✧ Recomendar respuesta</button>'),$('#waAiDraft').onclick=()=>recommend(chat,true);}
+ else{const bar=$('#waComposer .chat-quick-actions');if(bar){bar.insertAdjacentHTML('beforeend','<button type="button" id="waAiDraft">✧ Recomendar respuesta</button>');$('#waAiDraft').onclick=e=>{e.preventDefault();recommend(chat,true);};}}
  paintReco();tagAgentMessages(chat);
  if(waMessagesLoaded&&a.recommend){
   const last=[...waMessages].reverse().find(m=>!m.from_me),lastAny=waMessages[waMessages.length-1];

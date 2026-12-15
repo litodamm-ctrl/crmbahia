@@ -45,15 +45,18 @@ export default async (request) => {
   } else if (!messages.length && typeof body.message === 'string' && body.message.trim()) {
     messages = [{ from_me: false, type: 'text', body: body.message.slice(0, 3000) }];
   }
-  if (!messages.length) return json({ error: 'Aún no hay mensajes del cliente para recomendar una respuesta.' }, 400);
 
   const goal = AgentKit.goals[body.goal] || '';
   const input = [
     lead ? 'FICHA DEL CLIENTE EN EL CRM:\n' + JSON.stringify(leadCard(lead)) : 'Este número no está registrado en el CRM todavía.',
     'DATOS QUE AÚN FALTAN: ' + (missingCapture(agent, lead).join(', ') || 'ninguno'),
     goal ? 'OBJETIVO DEL ASESOR PARA ESTE MENSAJE: ' + goal : '',
-    'CONVERSACIÓN (de la más antigua a la más reciente):\n' + transcript(messages),
-    'Escribe la respuesta recomendada para el último mensaje del cliente.'
+    messages.length ? 'CONVERSACIÓN (de la más antigua a la más reciente):\n' + transcript(messages) : 'Todavía no hay conversación por este WhatsApp con este cliente.',
+    !messages.length
+      ? (lead ? 'Escribe el PRIMER mensaje para iniciar el contacto con este cliente: preséntate y retoma su interés según su ficha (proyecto, motivo, lo que pidió). Termina con una pregunta fácil de responder.' : 'Escribe un primer mensaje de presentación breve y amable para iniciar el contacto.')
+      : messages[messages.length - 1].from_me
+        ? 'El último mensaje lo enviamos nosotros y el cliente no ha respondido. Escribe un mensaje breve de seguimiento, distinto al anterior, que invite a responder.'
+        : 'Escribe la respuesta recomendada para el último mensaje del cliente.'
   ].filter(Boolean).join('\n\n');
   try {
     const model = modelFor(agent);
