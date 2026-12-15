@@ -69,3 +69,14 @@
 
 /* WhatsApp desde clientes */
 .row-actions{white-space:nowrap}.row-actions .text-button{display:inline-block}.wa-lead-btn{color:#1f7a4d!important;font-weight:700}.wa-lead-open{margin-left:auto}.wa-new-chat{line-height:1.7}
+
+/* Agente IA */
+.ag-status{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.ag-chip{display:inline-block;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;background:#f0f1ee;color:#5d6a62}.ag-ok{background:#e3f1e6;color:#1f7a4d}.ag-info{background:#eaf0f6;color:#486a82}.ag-warn{background:#fbf3df;color:#8a6a1c}.ag-danger{background:#fbede7;color:var(--red)}.ag-muted{background:#f0f1ee;color:#748074}
+.ag-tabs button.primary{pointer-events:none}.ag-form details.panel{padding:0;margin-bottom:14px}.ag-form details>summary{cursor:pointer;list-style:none;padding:16px 20px}.ag-form details>summary::-webkit-details-marker{display:none}.ag-form details>summary h3{display:inline;margin:0;font-size:15px}.ag-form details>summary::after{content:'▾';float:right;color:var(--muted)}.ag-form details:not([open])>summary::after{content:'▸'}.ag-form details>*:not(summary){margin-left:20px;margin-right:20px}.ag-form details>*:last-child{margin-bottom:18px}
+.ag-big{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.55;min-height:220px}.ag-count{display:block;text-align:right;color:var(--muted);font-size:11px;margin-top:4px}
+.ag-faq{display:grid;grid-template-columns:1fr 1.6fr auto;gap:8px;margin-bottom:8px;align-items:start}.ag-faq textarea{font-size:13px}.ag-del{padding:6px 10px;color:var(--red)}
+.ag-test .ag-log{background:#f5f7f0;border-radius:10px;padding:12px;max-height:420px;overflow:auto;margin:12px 0;display:flex;flex-direction:column;gap:8px}.ag-test .wa-bubble{max-width:80%}.ag-test .wa-bubble.mine{align-self:flex-end}
+.ag-reply{max-width:520px;font-size:12.5px;white-space:pre-wrap}
+.ag-reco{border:1px solid #c9dbab;background:#f6faee;border-radius:12px;padding:12px 14px;margin:10px 0}.ag-reco-head{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}.ag-reco p{white-space:pre-wrap;margin:0 0 10px;font-size:14px;line-height:1.5}.ag-reco .button-group button{padding:7px 12px}
+.ag-tag{display:block;font-size:11px;color:#486a82;margin-bottom:4px}.ag-wa-note{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f6faee;border:1px solid #dbe7c4;border-radius:10px;padding:9px 14px;margin:0 0 12px;font-size:13px}
+@media (max-width:900px){.ag-faq{grid-template-columns:1fr}}
