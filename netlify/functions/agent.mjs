@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { AgentKit, SUPABASE_URL, SUPABASE_KEY, json, aiStatus, aiReady, modelFor, bogotaNow, leadCard, missingCapture, transcript, generate } from '../lib/agent-core.mjs';
+import { AgentKit, SUPABASE_URL, SUPABASE_KEY, json, aiStatus, aiReady, modelFor, bogotaNow, leadCard, missingCapture, clientBlock, transcript, generate } from '../lib/agent-core.mjs';
 
 // Recomendaciones de respuesta del agente para el equipo (no envía nada).
 export default async (request) => {
@@ -48,8 +48,7 @@ export default async (request) => {
 
   const goal = AgentKit.goals[body.goal] || '';
   const input = [
-    lead ? 'FICHA DEL CLIENTE EN EL CRM:\n' + JSON.stringify(leadCard(lead)) : 'Este número no está registrado en el CRM todavía.',
-    'DATOS QUE AÚN FALTAN: ' + (missingCapture(agent, lead).join(', ') || 'ninguno'),
+    clientBlock(agent, lead, chatJid.split('@')[0]),
     goal ? 'OBJETIVO DEL ASESOR PARA ESTE MENSAJE: ' + goal : '',
     messages.length ? 'CONVERSACIÓN (de la más antigua a la más reciente):\n' + transcript(messages) : 'Todavía no hay conversación por este WhatsApp con este cliente.',
     !messages.length

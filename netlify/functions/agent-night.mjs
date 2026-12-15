@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { AgentKit, SUPABASE_URL, SUPABASE_KEY, json, aiReady, modelFor, bogotaNow, leadCard, missingCapture, transcript, generate, NIGHT_SCHEMA } from '../lib/agent-core.mjs';
+import { AgentKit, SUPABASE_URL, SUPABASE_KEY, json, aiReady, modelFor, bogotaNow, leadCard, missingCapture, clientBlock, transcript, generate, NIGHT_SCHEMA } from '../lib/agent-core.mjs';
 
 // Respuesta automática nocturna. La invoca la base de datos con el id y el código (nonce) de un trabajo;
 // solo con ese par se puede leer el contexto de ese chat y entregar su respuesta.
@@ -31,8 +31,7 @@ export default async (request) => {
   if (!aiReady()) { await finish({ p_status: 'failed', p_error: 'La IA no está activa en Netlify.' }); return json({ error: 'IA no disponible' }, 503); }
 
   const input = [
-    ctx.lead ? 'FICHA DEL CLIENTE EN EL CRM:\n' + JSON.stringify(leadCard(ctx.lead)) : `Este número (+${String(ctx.chat?.phone || '').replace(/\D/g, '')}) no está registrado en el CRM. Es un cliente nuevo: preséntate y empieza a perfilarlo.`,
-    'DATOS QUE AÚN FALTAN: ' + (missingCapture(agent, ctx.lead).join(', ') || 'ninguno'),
+    clientBlock(agent, ctx.lead, ctx.chat?.phone),
     `Respuestas automáticas ya enviadas a este chat esta noche: ${ctx.repliesTonight} de ${agent.night.maxPerChat}.`,
     'CONVERSACIÓN (de la más antigua a la más reciente):\n' + transcript(messages),
     'Responde el último mensaje del cliente y devuelve también los datos que se conocen del cliente (deja vacío lo que no se sepa).'

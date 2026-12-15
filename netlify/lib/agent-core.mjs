@@ -48,7 +48,20 @@ export function leadCard(lead) {
 }
 export function missingCapture(agent, lead) {
   const map = AgentKit.LEAD_FIELD;
-  return agent.capture.filter(k => !lead || !String(lead[map[k]] || '').trim()).map(k => AgentKit.CAPTURE[k]);
+  // El teléfono siempre se conoce: es el mismo número de WhatsApp.
+  return agent.capture.filter(k => k !== 'telefono' && (!lead || !String(lead[map[k]] || '').trim())).map(k => AgentKit.CAPTURE[k]);
+}
+const KNOWN_LABELS = { name: 'Nombre completo', phone: 'Celular / WhatsApp', email: 'Correo', city: 'Ciudad / país', project: 'Proyecto de interés', purpose: 'Motivo de compra', budget: 'Presupuesto / cuota inicial', payment: 'Forma de pago', timeframe: 'Plazo de decisión', canVisit: 'Puede visitar', preference: 'Preferencia de lote', visit: 'Visita', visitStatus: 'Estado de la visita', qualification: 'Calificación', stage: 'Etapa', owner: 'Asesor responsable', objections: 'Objeciones / dudas', summary: 'Resumen de conversaciones anteriores', notes: 'Notas del asesor', action: 'Próxima acción del asesor' };
+export function clientBlock(agent, lead, phone) {
+  const known = [];
+  if (lead) for (const [k, label] of Object.entries(KNOWN_LABELS)) { const v = String(lead[k] || '').trim(); if (v) known.push(`- ${label}: ${v.slice(0, 1200)}`); }
+  else if (phone) known.push(`- Celular / WhatsApp: +${String(phone).replace(/\D/g, '')}`);
+  const missing = missingCapture(agent, lead);
+  return [
+    lead ? 'CLIENTE YA REGISTRADO EN EL CRM. Estos datos YA LOS TIENES: no los vuelvas a preguntar ni pidas confirmarlos; úsalos (llámalo por su nombre y habla del proyecto que le interesa):' : 'Este número NO está registrado en el CRM todavía: es un cliente nuevo. Datos conocidos:',
+    known.join('\n') || '- (ninguno)',
+    'DATOS QUE TODAVÍA FALTAN (solo estos se pueden preguntar, de a uno, cuando venga al caso): ' + (missing.join(', ') || 'ninguno: no pidas más datos personales.')
+  ].join('\n');
 }
 export function transcript(messages) {
   return (messages || []).map(m => {
