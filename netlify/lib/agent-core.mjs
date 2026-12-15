@@ -19,7 +19,10 @@ export const json = (data, status = 200) => new Response(JSON.stringify(data), {
 
 // La IA llega por el AI Gateway de Netlify (credenciales inyectadas) o por una clave propia si existe.
 export function aiStatus() {
-  return { openai: !!process.env.OPENAI_API_KEY, anthropic: !!process.env.ANTHROPIC_API_KEY, gateway: !!(process.env.OPENAI_BASE_URL || process.env.NETLIFY_AI_GATEWAY_URL) };
+  const key = process.env.OPENAI_API_KEY || '';
+  // Clave propia: Netlify no inyecta OPENAI_BASE_URL cuando el cliente definió su OPENAI_API_KEY.
+  const ownOpenAI = !!key && !process.env.OPENAI_BASE_URL;
+  return { openai: !!key, ownOpenAI, ownKeyLooksValid: ownOpenAI ? /^sk-[A-Za-z0-9_-]{20,}$/.test(key.trim()) : null, anthropic: !!process.env.ANTHROPIC_API_KEY, gateway: !!(process.env.OPENAI_BASE_URL || process.env.NETLIFY_AI_GATEWAY_URL) };
 }
 export function modelFor(agent) {
   const wanted = process.env.CRM_AGENT_MODEL || agent.model || 'gpt-5.4-mini';
