@@ -65,6 +65,7 @@ export default async (request) => {
   <p style="margin:24px 0 0;font-size:12px;color:#6b7a72">Generado automáticamente desde el CRM <a href="https://crmbahia.netlify.app" style="color:#173d32">crmbahia.netlify.app</a>.</p>
   </div></div></div></body></html>`;
 
+  if (ctx.dryRun) { await finish('done', `PRUEBA: reporte generado (${html.length} caracteres, ${dueToday.length} pendientes hoy, ${overdue.length} vencidos, ${newToday.length} nuevos). No se envió.`); return json({ status: 'done', dryRun: true }); }
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: `${name} · ${biz} <novedades@bahiainmobiliaria.casa>`, to: [to], subject: `Reporte diario CRM · ${today}`, html })
