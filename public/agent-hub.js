@@ -4,7 +4,14 @@
 (function(){
 let aiInfo=null,aiLoading=null,hubTab='config',hubDraft=null,testHistory=[];
 const recoCache=new Map();const jobsByChat=new Map();
-function loadAi(){if(aiInfo)return Promise.resolve(aiInfo);if(!aiLoading)aiLoading=callAPI('/api/agent').then(r=>aiInfo=r).catch(e=>aiInfo={ready:false,error:e.message});return aiLoading;}
+let aiCheckedAt=0;
+function loadAi(){
+ if(aiInfo?.ready)return Promise.resolve(aiInfo);
+ if(aiLoading)return aiLoading;
+ if(aiInfo&&Date.now()-aiCheckedAt<60000)return Promise.resolve(aiInfo);
+ aiLoading=callAPI('/api/agent').then(r=>r).catch(e=>({ready:false,error:e.message})).then(r=>{aiInfo=r;aiCheckedAt=Date.now();aiLoading=null;return r;});
+ return aiLoading;
+}
 const chip=(kind,text)=>`<span class="ag-chip ag-${kind}">${esc(text)}</span>`;
 const cfg=()=>AgentKit.config(state.salesAgent);
 
