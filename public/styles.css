@@ -84,3 +84,5 @@
 .ag-tag-bot{color:#486a82;font-weight:700}.ag-tag-person{color:#1f7a4d;font-weight:700}.ag-tag-phone{color:#7a6a3a;font-weight:700}
 .ag-pause{margin-left:8px;padding:8px 12px;font-size:12px;border-radius:999px;background:#eef6ee;color:#1f7a4d;border:1px solid #cfe3cf}.ag-pause.is-paused{background:#fbf3df;color:#8a6a1c;border-color:#ecd9a6}
 .ag-wa-note .button-group{display:flex;gap:10px;align-items:center}.ag-wa-note .ag-off{background:#fff;color:var(--red);border:1px solid #f0c9bd;padding:6px 12px}.ag-wa-note.is-off{background:#fbf6ea;border-color:#ecd9a6}
+
+.ag-call{display:inline-flex;gap:0;margin-left:8px}.ag-call button{padding:8px 12px;font-size:12px;border:1px solid #bfe0c9;background:#e7f6ec;color:#16703f;font-weight:700}.ag-call-main{border-radius:999px 0 0 999px}.ag-call-alt{border-radius:0 999px 999px 0;border-left:0!important}.ag-call button:hover{background:#d6efdf}

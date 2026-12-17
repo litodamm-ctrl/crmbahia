@@ -185,6 +185,21 @@ function pauseButton(chat){
   toast(!paused?'Bot pausado en este chat. Solo responderá el equipo.':'Bot reactivado en este chat.');waRenderThread();
  };
 }
+// Llamar al cliente: abre su chat en la app de WhatsApp (ahí se toca el ícono de llamada) o una llamada normal
+function callButton(chat){
+ const head=$('#waThread .wa-thread-head');if(!head||waIsGroup(chat)||head.querySelector('.ag-call'))return;
+ let n=String(waPhoneOf(chat)||'').replace(/\D/g,'');
+ if(n.length===10&&n.startsWith('3'))n='57'+n;
+ if(n.length<10)return;
+ const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+ head.insertAdjacentHTML('beforeend',`<span class="ag-call"><button type="button" class="ag-call-main" title="Abre este chat en tu app de WhatsApp; ahí toca el ícono 📞 para llamar">📞 Llamar por WhatsApp</button><button type="button" class="ag-call-alt" title="Llamada telefónica normal al +${n}">☎</button></span>`);
+ head.querySelector('.ag-call-main').onclick=()=>{
+  if(mobile)window.open('https://api.whatsapp.com/send?phone='+n,'_blank');
+  else window.location.href='whatsapp://send?phone='+n;
+  toast('Se abrió el chat en WhatsApp: toca el ícono 📞 para llamar. Si no se abre, instala WhatsApp para escritorio y vincúlalo al número del negocio.');
+ };
+ head.querySelector('.ag-call-alt').onclick=()=>{window.location.href='tel:+'+n;};
+}
 const prevThread=waRenderThread;
 waRenderThread=function(){
  prevThread();
@@ -193,7 +208,7 @@ waRenderThread=function(){
  const a=cfg();
  const old=$('#waAiDraft');if(old){old.textContent='✧ Recomendar respuesta';old.onclick=e=>{e.preventDefault();recommend(chat,true);};}
  else{const bar=$('#waComposer .chat-quick-actions');if(bar){bar.insertAdjacentHTML('beforeend','<button type="button" id="waAiDraft">✧ Recomendar respuesta</button>');$('#waAiDraft').onclick=e=>{e.preventDefault();recommend(chat,true);};}}
- paintReco();labelSenders();pauseButton(chat);
+ paintReco();labelSenders();pauseButton(chat);callButton(chat);
  if(waMessagesLoaded&&a.recommend){
   const last=[...waMessages].reverse().find(m=>!m.from_me),lastAny=waMessages[waMessages.length-1];
   if(last&&!lastAny?.from_me&&!recoCache.has(chat.jid+'|'+last.id))loadAi().then(info=>{if(info?.ready&&waActiveJid===chat.jid)recommend(chat,false);});
